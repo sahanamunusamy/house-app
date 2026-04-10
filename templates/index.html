@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Connected Floor Plan</title>
+
+    <!-- Save as Image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #f3f6f8;
+            margin: 0;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 30px 0;
+            font-size: 32px;
+        }
+
+        /* ---------- INPUT CARD ---------- */
+        .card {
+            width: 500px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+            margin-bottom: 18px;
+        }
+
+        label {
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #334155;
+        }
+
+        input {
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            font-size: 15px;
+        }
+
+        .generate {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        /* ---------- ACTION BUTTONS ---------- */
+        .action-buttons {
+            margin: 25px auto;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 12px 22px;
+            margin: 6px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            font-size: 14px;
+        }
+
+        .save { background: #059669; }
+        .regen { background: #0ea5e9; }
+        .mode2d { background: #334155; }
+        .mode3d { background: #7c3aed; }
+
+        .checkbox-line {
+            margin-top: 8px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+            color: #334155;
+            cursor: pointer;
+        }
+
+        .checkbox-line input {
+            margin-right: 6px;
+            transform: scale(1.2);
+        }
+
+        /* ---------- INFO ---------- */
+        .info {
+            margin: 20px auto;
+            font-weight: 600;
+            color: #334155;
+        }
+
+        .report {
+            width: 860px;
+            max-width: calc(100% - 40px);
+            margin: 15px auto 5px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 14px 16px;
+            text-align: left;
+        }
+
+        .report h3 {
+            margin: 4px 0 10px;
+            color: #1e293b;
+        }
+
+        .report-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 0;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 14px;
+            color: #334155;
+        }
+
+        .report-item:first-of-type {
+            border-top: none;
+        }
+
+        .pass {
+            color: #15803d;
+            font-weight: 700;
+        }
+
+        .warn {
+            color: #b45309;
+            font-weight: 700;
+        }
+
+        /* ---------- FLOOR PLAN ---------- */
+        .floor {
+            position: relative;
+            margin: 6px auto;
+            max-width: 1000px;
+            background: white;
+            padding: 14px;
+            border-radius: 12px;
+            border: 6px solid #1e293b;
+        }
+
+        .north-arrow {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-weight: bold;
+        }
+
+        .plan-svg {
+            width: 100%;
+            height: auto;
+            border: 3px solid #1e293b;
+            background: linear-gradient(180deg, #f8fafc 0%, #edf2f7 100%);
+            overflow: visible;
+            transition: transform 220ms ease, filter 220ms ease;
+        }
+
+        .plot-shell {
+            fill: #ffffff;
+            stroke: #334155;
+            stroke-width: 0.75;
+        }
+
+        .house-shell {
+            fill: none;
+            stroke: #0f172a;
+            stroke-width: 0.95;
+        }
+
+        .room-shape {
+            stroke: #1e293b;
+            stroke-width: 0.55;
+        }
+
+        .room-label {
+            font-size: 1.45px;
+            font-weight: 700;
+            fill: #0f172a;
+            pointer-events: none;
+        }
+
+        .door-mark {
+            stroke: #2563eb;
+            stroke-width: 0.35;
+            stroke-linecap: round;
+        }
+
+        .room-door {
+            stroke: #1d4ed8;
+            stroke-width: 0.45;
+            stroke-linecap: round;
+        }
+
+        .main-door {
+            stroke: #dc2626;
+            stroke-width: 0.65;
+            stroke-linecap: round;
+        }
+
+        .building-door {
+            stroke: #7c3aed;
+            stroke-width: 0.65;
+            stroke-linecap: round;
+        }
+
+        .door-label {
+            font-size: 1.15px;
+            font-weight: 700;
+            fill: #334155;
+        }
+
+        .legend-label {
+            font-size: 1.05px;
+            font-weight: 700;
+            fill: #334155;
+        }
+
+        .window-mark {
+            stroke: #10b981;
+            stroke-width: 0.35;
+            stroke-linecap: round;
+        }
+
+        .room-side, .room-top {
+            display: none;
+            stroke: #1e293b;
+            stroke-width: 0.25;
+        }
+
+        .mode-3d .room-side,
+        .mode-3d .room-top {
+            display: inline;
+        }
+
+        .mode-3d .room-shape {
+            filter: drop-shadow(0.4px 0.8px 0.8px rgba(0, 0, 0, 0.2));
+        }
+
+        .mode-3d .plan-svg {
+            transform: skewX(-8deg) scale(0.98);
+            filter: saturate(1.06);
+        }
+
+        .living { fill: #f8fafc; }
+        .dining { fill: #fff7ed; }
+        .kitchen { fill: #fef3c7; }
+        .bedroom { fill: #eef2ff; }
+        .bath, .wc { fill: #e0f2fe; }
+        .parking { fill: #e5e7eb; }
+
+        /* ---------- VASTU MODE ---------- */
+        .vastu .kitchen { fill: #fde68a; }
+        .vastu .bedroom { fill: #ddd6fe; }
+        .vastu .living { fill: #e0f2fe; }
+        .vastu .bath, .vastu .wc { fill: #fecaca; }
+
+        .mode-3d .living.room-top { fill: #dce5ec; }
+        .mode-3d .dining.room-top { fill: #ffe9d3; }
+        .mode-3d .kitchen.room-top { fill: #fae6a3; }
+        .mode-3d .bedroom.room-top { fill: #d9defd; }
+        .mode-3d .bath.room-top, .mode-3d .wc.room-top { fill: #c6e5fb; }
+        .mode-3d .parking.room-top { fill: #d6d9dd; }
+
+        .mode-3d .living.room-side { fill: #d5dde4; }
+        .mode-3d .dining.room-side { fill: #f9dcc0; }
+        .mode-3d .kitchen.room-side { fill: #eedb8e; }
+        .mode-3d .bedroom.room-side { fill: #cfd5f7; }
+        .mode-3d .bath.room-side, .mode-3d .wc.room-side { fill: #b8dbf4; }
+        .mode-3d .parking.room-side { fill: #cdd1d5; }
+
+        .mode-badge {
+            display: inline-block;
+            margin-left: 10px;
+            font-size: 12px;
+            color: #0f172a;
+            background: #e2e8f0;
+            padding: 4px 8px;
+            border-radius: 999px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+
+<body>
+{% if real3d %}
+<div class="toolbar" style="position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10; display: flex; gap: 10px; align-items: center; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 12px;">
+    <label for="floorSelect" style="color:#cbd5e1;">Floor</label>
+    <select id="floorSelect" style="border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 8px; padding: 8px 10px;"></select>
+    <button type="button" id="showAllBtn" style="border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 8px; padding: 8px 10px; cursor:pointer;">Show All Floors</button>
+    <button type="button" id="backBtn" style="border: 1px solid #475569; background: #1e293b; color: #e2e8f0; border-radius: 8px; padding: 8px 10px; cursor:pointer;">Back to 2D</button>
+    <div id="metaText" style="margin-left:auto; color:#94a3b8;">Loading plan...</div>
+</div>
+<div id="viewer" style="width:100vw;height:100vh;background:#0f172a;"></div>
+<div style="position: fixed; bottom: 12px; left: 12px; font-size: 13px; color: #cbd5e1; background: rgba(15, 23, 42, 0.78); border-radius: 8px; padding: 8px 10px; border: 1px solid rgba(148, 163, 184, 0.35);">Drag in canvas to rotate | Mouse wheel to zoom</div>
+
+<script>
+const container = document.getElementById("viewer");
+const floorSelect = document.getElementById("floorSelect");
+const showAllBtn = document.getElementById("showAllBtn");
+const backBtn = document.getElementById("backBtn");
+const metaText = document.getElementById("metaText");
+const queryString = {{ query_string|tojson }};
+
+const canvas = document.createElement("canvas");
+canvas.style.width = "100%";
+canvas.style.height = "100%";
+container.appendChild(canvas);
+const ctx = canvas.getContext("2d");
+
+const materialMap = {
+    living: "#e2e8f0",
+    dining: "#ffedd5",
+    kitchen: "#fef3c7",
+    bedroom: "#e0e7ff",
+    bath: "#e0f2fe",
+    wc: "#c7d2fe",
+    parking: "#e5e7eb"
+};
+let planData = null;
+let currentFloor = "all";
+let yaw = -0.62;
+let pitch = -0.52;
+let zoom = 12;
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+
+function shade(hex, factor) {
+    const c = hex.replace("#", "");
+    const n = parseInt(c, 16);
+    let r = (n >> 16) & 255;
+    let g = (n >> 8) & 255;
+    let b = n & 255;
+    r = Math.max(0, Math.min(255, Math.round(r * factor)));
+    g = Math.max(0, Math.min(255, Math.round(g * factor)));
+    b = Math.max(0, Math.min(255, Math.round(b * factor)));
+    return `rgb(${r},${g},${b})`;
+}
+
+function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(container.clientWidth * dpr);
+    canvas.height = Math.floor(container.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function projectPoint(x, y, z, centerX, centerZ) {
+    const tx = x - centerX;
+    const tz = z - centerZ;
+    const ty = y;
+
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const xzX = tx * cy - tz * sy;
+    const xzZ = tx * sy + tz * cy;
+
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const yzY = ty * cp - xzZ * sp;
+    const yzZ = ty * sp + xzZ * cp + 140;
+
+    const perspective = 420 / yzZ;
+    return {
+        sx: canvas.clientWidth / 2 + xzX * perspective * zoom,
+        sy: canvas.clientHeight / 2 - yzY * perspective * zoom,
+        depth: yzZ
+    };
+}
+
+function boxFaces(box, centerX, centerZ) {
+    const x0 = box.x;
+    const x1 = box.x + box.w;
+    const y0 = box.y;
+    const y1 = box.y + box.h;
+    const z0 = box.z;
+    const z1 = box.z + box.d;
+    const p = [
+        projectPoint(x0, y0, z0, centerX, centerZ),
+        projectPoint(x1, y0, z0, centerX, centerZ),
+        projectPoint(x1, y0, z1, centerX, centerZ),
+        projectPoint(x0, y0, z1, centerX, centerZ),
+        projectPoint(x0, y1, z0, centerX, centerZ),
+        projectPoint(x1, y1, z0, centerX, centerZ),
+        projectPoint(x1, y1, z1, centerX, centerZ),
+        projectPoint(x0, y1, z1, centerX, centerZ)
+    ];
+
+    return [
+        { pts: [p[4], p[5], p[6], p[7]], color: shade(box.color, 1.1), depth: (p[4].depth + p[5].depth + p[6].depth + p[7].depth) / 4 },
+        { pts: [p[5], p[1], p[2], p[6]], color: shade(box.color, 0.86), depth: (p[5].depth + p[1].depth + p[2].depth + p[6].depth) / 4 },
+        { pts: [p[7], p[6], p[2], p[3]], color: shade(box.color, 0.73), depth: (p[7].depth + p[6].depth + p[2].depth + p[3].depth) / 4 }
+    ];
+}
+
+function drawScene() {
+    if (!planData) return;
+    const info = planData.info;
+    const centerX = info.render_center_x || (info.plot_w / 2);
+    const centerZ = info.render_center_y || (info.plot_h / 2);
+    const floorGap = 8.6;
+    const roomHeight = 8;
+
+    ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+    const faces = [];
+    const roomLabels = [];
+    for (const [floorNo, floorData] of Object.entries(planData.floors)) {
+        const rooms = floorData.rooms || [];
+        const floorDoors = floorData.doors || [];
+        const houseBounds = floorData.house_bounds || null;
+        if (currentFloor !== "all" && currentFloor !== String(floorNo)) continue;
+        const fy = (Number(floorNo) - 1) * floorGap;
+
+        faces.push(...boxFaces({
+            x: 0, y: fy - 0.8, z: 0,
+            w: info.plot_w, h: 0.8, d: info.plot_h,
+            color: "#ffffff"
+        }, centerX, centerZ));
+
+        if (houseBounds) {
+            faces.push(...boxFaces({
+                x: houseBounds.x,
+                y: fy - 0.35,
+                z: houseBounds.y,
+                w: houseBounds.w,
+                h: 0.35,
+                d: houseBounds.h,
+                color: "#f1f5f9"
+            }, centerX, centerZ));
+        }
+
+        for (const room of rooms) {
+            faces.push(...boxFaces({
+                x: room.x, y: fy, z: room.y,
+                w: room.w, h: roomHeight, d: room.h,
+                color: materialMap[room.type] || "#dbeafe"
+            }, centerX, centerZ));
+
+            const labelPoint = projectPoint(
+                room.x + room.w / 2,
+                fy + roomHeight + 0.6,
+                room.y + room.h / 2,
+                centerX,
+                centerZ
+            );
+            roomLabels.push({
+                text: room.name,
+                x: labelPoint.sx,
+                y: labelPoint.sy,
+                depth: labelPoint.depth
+            });
+        }
+
+        for (const door of floorDoors) {
+            const mx = (door.x1 + door.x2) / 2;
+            const mz = (door.y1 + door.y2) / 2;
+            const dx = door.x2 - door.x1;
+            const dz = door.y2 - door.y1;
+            const len = Math.max(2.2, Math.sqrt(dx * dx + dz * dz));
+            const width = Math.abs(dx) > Math.abs(dz) ? len : 0.45;
+            const depth = Math.abs(dx) > Math.abs(dz) ? 0.45 : len;
+            const doorColor = door.kind === "main" ? "#dc2626" : "#7c3aed";
+            faces.push(...boxFaces({
+                x: mx - width / 2,
+                y: fy + 0.05,
+                z: mz - depth / 2,
+                w: width,
+                h: 0.5,
+                d: depth,
+                color: doorColor
+            }, centerX, centerZ));
+        }
+    }
+
+    faces.sort((a, b) => b.depth - a.depth);
+    for (const face of faces) {
+        ctx.beginPath();
+        ctx.moveTo(face.pts[0].sx, face.pts[0].sy);
+        for (let i = 1; i < face.pts.length; i++) ctx.lineTo(face.pts[i].sx, face.pts[i].sy);
+        ctx.closePath();
+        ctx.fillStyle = face.color;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(15,23,42,0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+
+    roomLabels.sort((a, b) => b.depth - a.depth);
+    for (const label of roomLabels) {
+        ctx.font = "12px 'Segoe UI', Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const paddingX = 6;
+        const paddingY = 3;
+        const textWidth = ctx.measureText(label.text).width;
+        const boxW = textWidth + paddingX * 2;
+        const boxH = 18;
+        const boxX = label.x - boxW / 2;
+        const boxY = label.y - boxH / 2;
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.65)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(label.text, label.x, label.y + 0.5);
+    }
+}
+
+async function loadPlan() {
+    const response = await fetch("/api/plan?" + queryString);
+    if (!response.ok) throw new Error("Failed to load plan data");
+    planData = await response.json();
+    const floors = planData.floors;
+    const info = planData.info;
+    floorSelect.innerHTML = "";
+    for (const floorNo of Object.keys(floors)) {
+        const option = document.createElement("option");
+        option.value = floorNo;
+        option.textContent = "Floor " + floorNo;
+        floorSelect.appendChild(option);
+    }
+    metaText.textContent = `Plot: ${info.plot_w}x${info.plot_h} | Floors: ${info.floors} | Bedrooms/Floor: ${info.bedrooms}`;
+
+    const savedFloor = localStorage.getItem("view3d_floor") || "all";
+    if (savedFloor !== "all" && floors[savedFloor]) {
+        floorSelect.value = savedFloor;
+        currentFloor = savedFloor;
+    } else {
+        currentFloor = "all";
+    }
+    resizeCanvas();
+    drawScene();
+}
+
+floorSelect.addEventListener("change", () => {
+    currentFloor = floorSelect.value;
+    localStorage.setItem("view3d_floor", currentFloor);
+    drawScene();
+});
+
+showAllBtn.addEventListener("click", () => {
+    localStorage.setItem("view3d_floor", "all");
+    currentFloor = "all";
+    drawScene();
+});
+
+backBtn.addEventListener("click", () => {
+    window.location.href = "/";
+});
+
+window.addEventListener("resize", () => {
+    resizeCanvas();
+    drawScene();
+});
+
+(async () => {
+    try {
+        await loadPlan();
+    } catch (err) {
+        console.error(err);
+        metaText.textContent = "Failed to load plan. Go back and regenerate.";
+    }
+})();
+
+canvas.addEventListener("mousedown", (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+});
+window.addEventListener("mouseup", () => {
+    dragging = false;
+});
+window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    yaw += dx * 0.01;
+    pitch += dy * 0.01;
+    pitch = Math.max(-1.2, Math.min(-0.15, pitch));
+    lastX = e.clientX;
+    lastY = e.clientY;
+    drawScene();
+});
+canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    zoom += (e.deltaY < 0 ? 1 : -1);
+    zoom = Math.max(4, Math.min(24, zoom));
+    drawScene();
+}, { passive: false });
+</script>
+{% else %}
+
+<h1>🏠 Smart Connected Floor Plan</h1>
+
+<div class="card">
+    <form method="POST" id="planForm">
+        <div class="form-group">
+            <label>Plot Width</label>
+            <input type="number" name="plot_width" id="plot_width" required>
+        </div>
+
+        <div class="form-group">
+            <label>Plot Length</label>
+            <input type="number" name="plot_height" id="plot_height" required>
+        </div>
+
+        <div class="form-group">
+            <label>FSI</label>
+            <input type="number" step="0.1" name="fsi" id="fsi" required>
+        </div>
+
+        <div class="form-group">
+            <label>Number of Floors</label>
+            <input type="number" name="floors" id="floors" required>
+        </div>
+
+        <div class="form-group">
+            <label>Bedrooms Per Floor</label>
+            <input type="number" name="bedrooms" id="bedrooms" min="1" value="2" required>
+        </div>
+
+        <label class="checkbox-line">
+            <input type="checkbox" name="vastu" id="vastuPref" onchange="toggleVastu(this)">
+            Enable Vastu
+        </label>
+
+        <button class="generate">Generate Plan</button>
+    </form>
+</div>
+
+<div class="action-buttons">
+    <button class="btn save" onclick="savePlan()">💾 Save Plan</button>
+    <button class="btn regen" onclick="regeneratePlan()">🔄 Regenerate</button>
+    <button class="btn mode2d" onclick="setViewMode('2d')" type="button">2D View</button>
+    <button class="btn mode3d" onclick="setViewMode('3d')" type="button">3D Look</button>
+    <button class="btn mode3d" onclick="open3DViewer()" type="button">Open Real 3D</button>
+    <span class="mode-badge" id="modeBadge">Mode: 2D</span>
+</div>
+
+{% if info %}
+<div class="info">
+    Plot Area: {{ info.plot_area }} |
+    Total Built-up: {{ info.total_builtup }} |
+    Per Floor Target: {{ info.per_floor }} |
+    Avg Used/Floor: {{ info.avg_used_area }} |
+    FSI Utilization: {{ info.utilization_percent }}%
+</div>
+{% endif %}
+
+{% if info and info.vastu %}
+<div class="report">
+    <h3>Vastu Compliance Report (Ground Floor)</h3>
+    {% if vastu_report %}
+        {% for item in vastu_report %}
+        <div class="report-item">
+            <div>{{ item.rule }} <span style="color:#64748b;">- {{ item.detail }}</span></div>
+            <div class="{{ item.status }}">{{ "PASS" if item.status == "pass" else "WARN" }}</div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="report-item">
+            <div>No vastu checks available.</div>
+            <div class="warn">WARN</div>
+        </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<div id="planArea">
+{% for floor, floor_data in floors.items() %}
+<div class="floor">
+    <div class="north-arrow">↑ N</div>
+    <h2>Floor {{ floor }}</h2>
+
+    <svg
+        class="plan-svg"
+        viewBox="{{ info.render_min_x }} {{ info.render_min_y }} {{ info.render_w }} {{ info.render_h }}"
+        aria-label="2D and 3D style floor plan for floor {{ floor }}"
+    >
+        <rect class="plot-shell" x="0.5" y="0.5" width="{{ info.plot_w - 1 }}" height="{{ info.plot_h - 1 }}"></rect>
+        <line x1="{{ info.render_min_x + 1 }}" y1="{{ info.render_min_y + 1.2 }}" x2="{{ info.render_min_x + 3.2 }}" y2="{{ info.render_min_y + 1.2 }}" class="plot-shell"></line>
+        <text x="{{ info.render_min_x + 3.6 }}" y="{{ info.render_min_y + 1.45 }}" class="legend-label">Plot Boundary</text>
+        <line x1="{{ info.render_min_x + 1 }}" y1="{{ info.render_min_y + 2.7 }}" x2="{{ info.render_min_x + 3.2 }}" y2="{{ info.render_min_y + 2.7 }}" class="house-shell"></line>
+        <text x="{{ info.render_min_x + 3.6 }}" y="{{ info.render_min_y + 2.95 }}" class="legend-label">House Boundary</text>
+        <rect
+            class="house-shell"
+            x="{{ floor_data.house_bounds.x }}"
+            y="{{ floor_data.house_bounds.y }}"
+            width="{{ floor_data.house_bounds.w }}"
+            height="{{ floor_data.house_bounds.h }}"
+        ></rect>
+        {% for r in floor_data.rooms %}
+        <polygon
+            class="room-top {{ r.type }}"
+            points="
+                {{ r.x }},{{ r.y }}
+                {{ r.x + r.w }},{{ r.y }}
+                {{ r.x + r.w + 1.4 }},{{ r.y - 1.4 }}
+                {{ r.x + 1.4 }},{{ r.y - 1.4 }}
+            "
+        ></polygon>
+        <polygon
+            class="room-side {{ r.type }}"
+            points="
+                {{ r.x + r.w }},{{ r.y }}
+                {{ r.x + r.w + 1.4 }},{{ r.y - 1.4 }}
+                {{ r.x + r.w + 1.4 }},{{ r.y + r.h - 1.4 }}
+                {{ r.x + r.w }},{{ r.y + r.h }}
+            "
+        ></polygon>
+        <rect class="room-shape {{ r.type }}" x="{{ r.x }}" y="{{ r.y }}" width="{{ r.w }}" height="{{ r.h }}"></rect>
+        <text class="room-label" x="{{ r.x + 0.8 }}" y="{{ r.y + 1.6 }}">{{ r.name }}</text>
+        <line class="room-door" x1="{{ r.door.x1 }}" y1="{{ r.door.y1 }}" x2="{{ r.door.x2 }}" y2="{{ r.door.y2 }}"></line>
+        <line class="window-mark" x1="{{ r.x + (r.w / 2) - 1 }}" y1="{{ r.y }}" x2="{{ r.x + (r.w / 2) + 1 }}" y2="{{ r.y }}"></line>
+        {% endfor %}
+        {% for d in floor_data.doors %}
+        <line
+            class="{{ 'main-door' if d.kind == 'main' else 'building-door' }}"
+            x1="{{ d.x1 }}"
+            y1="{{ d.y1 }}"
+            x2="{{ d.x2 }}"
+            y2="{{ d.y2 }}"
+        ></line>
+        <text class="door-label" x="{{ (d.x1 + d.x2) / 2 + 0.5 }}" y="{{ (d.y1 + d.y2) / 2 - 0.4 }}">{{ d.name }}</text>
+        {% endfor %}
+    </svg>
+</div>
+{% endfor %}
+</div>
+
+<script>
+const planForm = document.getElementById("planForm");
+const plotWidthInput = document.getElementById("plot_width");
+const plotHeightInput = document.getElementById("plot_height");
+const fsiInput = document.getElementById("fsi");
+const floorsInput = document.getElementById("floors");
+const bedroomsInput = document.getElementById("bedrooms");
+const vastuInput = document.getElementById("vastuPref");
+
+/* Save input values */
+planForm.addEventListener("submit", function () {
+    localStorage.setItem("plot_width", plotWidthInput.value);
+    localStorage.setItem("plot_height", plotHeightInput.value);
+    localStorage.setItem("fsi", fsiInput.value);
+    localStorage.setItem("floors", floorsInput.value);
+    localStorage.setItem("bedrooms", bedroomsInput.value);
+    localStorage.setItem("vastu", vastuInput.checked ? "1" : "0");
+    localStorage.setItem("view_mode", document.body.dataset.viewMode || "2d");
+});
+
+/* Restore input values */
+window.onload = function () {
+    if (localStorage.getItem("plot_width")) {
+        plotWidthInput.value = localStorage.getItem("plot_width");
+        plotHeightInput.value = localStorage.getItem("plot_height");
+        fsiInput.value = localStorage.getItem("fsi");
+        floorsInput.value = localStorage.getItem("floors");
+        bedroomsInput.value = localStorage.getItem("bedrooms") || "2";
+        vastuInput.checked = localStorage.getItem("vastu") === "1";
+    }
+    document.getElementById("planArea").classList.toggle("vastu", vastuInput.checked);
+    setViewMode(localStorage.getItem("view_mode") || "2d");
+};
+
+function regeneratePlan() {
+    document.getElementById("planForm").submit();
+}
+
+function savePlan() {
+    html2canvas(document.getElementById("planArea")).then(canvas => {
+        const link = document.createElement("a");
+        link.download = "Floor_Plan.png";
+        link.href = canvas.toDataURL();
+        link.click();
+    });
+}
+
+function toggleVastu(cb) {
+    document.getElementById("planArea").classList.toggle("vastu", cb.checked);
+}
+
+function setViewMode(mode) {
+    const safeMode = mode === "3d" ? "3d" : "2d";
+    const area = document.getElementById("planArea");
+    area.classList.toggle("mode-3d", safeMode === "3d");
+    document.body.dataset.viewMode = safeMode;
+    document.getElementById("modeBadge").textContent = "Mode: " + safeMode.toUpperCase();
+    localStorage.setItem("view_mode", safeMode);
+}
+
+function open3DViewer() {
+    const params = new URLSearchParams({
+        plot_width: plotWidthInput.value || "40",
+        plot_height: plotHeightInput.value || "60",
+        fsi: fsiInput.value || "1.5",
+        floors: floorsInput.value || "2",
+        bedrooms: bedroomsInput.value || "2",
+        vastu: vastuInput.checked ? "on" : "off"
+    });
+    window.open("/view-3d?" + params.toString(), "_blank");
+}
+</script>
+{% endif %}
+
+</body>
+</html>
